@@ -50,3 +50,5 @@ htmlcov/
 .cache/
 
 .vercel
+node_modules/
+ui/probe.test.ts
