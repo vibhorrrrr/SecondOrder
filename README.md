@@ -1,285 +1,84 @@
-<p align="center">
-  <img src="https://img.shields.io/badge/AI-Gemini%202.0-4285F4?style=for-the-badge&logo=google&logoColor=white" alt="Gemini 2.0"/>
-  <img src="https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python"/>
-  <img src="https://img.shields.io/badge/React-Vite-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React"/>
-  <img src="https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI"/>
-</p>
+# SecondOrder
 
-<h1 align="center">🎯 SecondOrder</h1>
-<p align="center">
-  <strong>https://second-order-45sf.onrender.com</strong><br>
-  <strong>AI-Powered Strategic Business Simulation Engine</strong><br>
-  <em>See beyond the obvious. Model the ripple effects of every decision.</em>
-</p>
+**See what a business decision does after it ripples.** SecondOrder simulates a subscription business across hundreds of possible futures, then shows how much of the outcome comes from **first-order** arithmetic, **second-order** feedback inside the company, and **third-order** reactions from the market. It measures each order separately instead of guessing.
 
-<p align="center">
-  <a href="#-the-problem">Problem</a> •
-  <a href="#-the-solution">Solution</a> •
-  <a href="#-how-it-works">How It Works</a> •
-  <a href="#-quick-start">Quick Start</a> •
-  <a href="#-features">Features</a> •
-  <a href="#-tech-stack">Tech Stack</a>
-</p>
+[![CI](https://github.com/vibhorrrrr/SecondOrder/actions/workflows/ci.yml/badge.svg)](https://github.com/vibhorrrrr/SecondOrder/actions/workflows/ci.yml)
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/vibhorrrrr/SecondOrder)
 
----
+![Landing page](docs/images/home.webp)
 
-## ❌ The Problem
+## Why
 
-Traditional financial models are **dangerously naive**. They assume:
-- Linear cause and effect
-- Static market conditions
-- No competitor responses
-- No systemic feedback loops
+A spreadsheet says that doubling ad spend doubles new customers. Real companies don't work like that. Channels saturate and CAC climbs. Growth outruns the team, product quality slips, and churn rises. Competitors notice fast growth and respond. SecondOrder models those loops explicitly and lets you switch them on one layer at a time.
 
-**Reality check:** When you cut costs, you don't just "save money." Your best engineers leave. Product quality drops. Customers churn. Competitors sense weakness and capture market share.
+Take the seed-stage preset and double its ad spend (18 months, 800 simulated futures):
 
-> *"In complex systems, first-order thinking is how you lose."*
+| Layer | Expected ARR vs doing nothing |
+|---|---|
+| 1st order: direct arithmetic | **+$480k** |
+| 2nd order: internal feedback loops | **−$912k** |
+| 3rd order: market response | **−$30k** |
+| **Net effect** | **−$462k**, and survival falls from 62% to 9% |
 
----
+The spreadsheet says yes. The system says no.
 
-## ✅ The Solution
+![Decision lab](docs/images/lab.webp)
 
-**SecondOrder** is a next-generation business simulation engine that models the **true physics of business decision-making** through three lenses:
+## What's in the decision lab
 
-| Order | What It Models | Example |
-|-------|---------------|---------|
-| **1st Order** | Direct, immediate effects | "Cut costs" → Burn decreases |
-| **2nd Order** | Systemic feedback loops | "Cut costs" → Product quality drops → Churn increases |
-| **3rd Order** | Strategic emergent effects | "Cut costs" → Competitors sense weakness → Market share erodes |
+- **Company presets** (seed-stage, Series A, bootstrapped), with every input editable.
+- **Four levers:** ad spend, price, team size, and the share of the team building product.
+- **A verdict in plain language**, plus deltas against the status quo for survival, expected ARR, ending cash and break-even.
+- **Fan charts** for cash and MRR (10th–90th percentile) and a **survival curve**.
+- **Order-of-effects waterfall:** the measured contribution of each layer.
+- **Sensitivity tornado:** which uncertain assumption the outcome hinges on.
+- **Optimizer:** searches 450 policies for the highest expected ARR that keeps survival ≥ 85%. You can apply the result to the levers in one click.
+- **Causal loop diagram** of the model, filterable by order.
 
-Powered by **Google Gemini 2.0**, SecondOrder runs **Monte Carlo simulations across 50+ parallel futures** to give you probability-weighted outcomes—not just one guess.
+Everything runs in the browser in milliseconds. There's no backend, no API key, and nothing you type leaves the page.
 
----
+## How it works
 
-## 🧠 How It Works
+The engine lives in [`ui/src/engine`](ui/src/engine). It's plain TypeScript with no dependencies.
 
-<p align="center">
-  <img width="800" alt="SecondOrder Architecture" src="./assets/architecture.png"/>
-</p>
+- **Model** (`model.ts`): a monthly stock-and-flow simulation. The stocks are cash, customers, team, product quality, morale and competitor pressure. Five loops can each be turned off:
+  - **B1 saturation:** diminishing returns on ad spend and a shrinking market.
+  - **R1 word of mouth:** referrals scale with customers and quality.
+  - **B2 capacity:** quality tracks engineering capacity vs customer load, with a lag, and drives churn.
+  - **B3 morale:** layoffs and low runway raise attrition and cut productivity.
+  - **Market (3rd order):** competitors respond to fast growth or undercutting by raising CAC and churn and eroding price. Buyers and candidates also read a short runway as distress.
+- **Common random numbers:** every random draw (seven uncertain parameters per future, plus monthly noise) is made up front. The decision, the status quo and every loop setting therefore face *identical* futures, and differences come from the decision, not from luck.
+- **Order attribution** (`analysis.ts`): the decision and the status quo are simulated with no loops, then with internal loops, then with everything. Each order's contribution is the change in (decision − status quo) that its layer adds, so the rows sum exactly to the net effect. A test checks this.
+- **Sensitivity:** Spearman rank correlation between each sampled parameter and ending cash.
+- **Optimizer:** successive halving over a 6×5×5×3 policy grid. It evaluates every policy on 60 futures, keeps the best third, doubles the futures, and repeats. The objective is expected ARR with a penalty for falling below the survival floor.
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                        YOUR DECISION                            │
-│                  "Increase ad spend by 30%"                     │
-└───────────────────────────┬─────────────────────────────────────┘
-                            ▼
-┌─────────────────────────────────────────────────────────────────┐
-│  1️⃣ FIRST ORDER ENGINE                                          │
-│  • Direct financial impact: -$30K/month                         │
-│  • Traffic increase: +40% leads                                 │
-└───────────────────────────┬─────────────────────────────────────┘
-                            ▼
-┌─────────────────────────────────────────────────────────────────┐
-│  2️⃣ SECOND ORDER ENGINE                                         │
-│  • CAC rises as ad market saturates                             │
-│  • Sales team bandwidth stretched → conversion drops            │
-│  • Cash runway shortened → fundraising pressure                 │
-└───────────────────────────┬─────────────────────────────────────┘
-                            ▼
-┌─────────────────────────────────────────────────────────────────┐
-│  3️⃣ THIRD ORDER ENGINE (Gemini AI)                              │
-│  • Competitors respond with price cuts                          │
-│  • Market perceives desperation → brand damage                  │
-│  • Talent market tightens as cash signal weakens               │
-└───────────────────────────┬─────────────────────────────────────┘
-                            ▼
-┌─────────────────────────────────────────────────────────────────┐
-│  🎲 MONTE CARLO SIMULATION                                       │
-│  50 parallel futures × 12 months = Probability Cloud            │
-│  ─────────────────────────────────────────────────              │
-│  P10 (Downside):  $120K remaining                               │
-│  P50 (Median):    $340K remaining                               │
-│  P90 (Upside):    $580K remaining                               │
-│  Survival Rate:   73%                                           │
-└─────────────────────────────────────────────────────────────────┘
-```
+See [docs/model.md](docs/model.md) for the equations and the calibration notes.
 
----
+## Run it
 
-## 🚀 Quick Start
-
-### Prerequisites
-- Python 3.10+
-- Node.js 18+
-- Google Gemini API Key ([Get one free](https://makersuite.google.com/app/apikey))
-
-### 1. Clone & Configure
 ```bash
 git clone https://github.com/vibhorrrrr/SecondOrder.git
-cd SecondOrder
-
-# Set your API key
-echo "GOOGLE_API_KEY=your-api-key-here" > .env
+cd SecondOrder/ui
+npm install
+npm run dev        # http://localhost:5173
+npm test           # engine test suite (Vitest)
+npm run build      # static bundle in ui/dist
 ```
 
-### 2. Launch
-```bash
-./start.sh
-```
+## Deploy
 
-### 3. Open
-- 🖥️ **Frontend**: http://localhost:5173
-- ⚙️ **API Docs**: http://localhost:8000/docs
+`render.yaml` deploys a free Render **static site**, so there's no server to wake up. Use the button above, or any static host: build with `npm run build` in `ui/` and serve `ui/dist` with an SPA fallback to `index.html`.
 
-### Manual Setup (Alternative)
-```bash
-# Backend
-pip install -r requirements.txt
-python api.py
+## Limits
 
-# Frontend (new terminal)
-cd ui && npm install && npm run dev
-```
+- The parameter priors are hand-calibrated to plausible SaaS ranges, not fitted to real company data.
+- Fundraising isn't modelled. A future that runs out of cash counts as failed.
+- One market and one product. Segments, sales cycles and annual contracts are natural next steps.
 
 ---
 
-## ✨ Features
+## 👤 Author
 
-### 🎲 Monte Carlo Simulation Engine
-- **50+ parallel simulation paths** per scenario
-- **P10/P50/P90 probability distributions** for every outcome
-- **Survival probability scoring** to quantify risk
+**Vibhor Joshi**: [GitHub @vibhorrrrr](https://github.com/vibhorrrrr)
 
-### 🌳 MCTS Decision Trees
-- **Monte Carlo Tree Search** to explore optimal strategy paths
-- **UCB1 exploration-exploitation** balancing
-- **Kelly Criterion bet sizing** for capital allocation
-
-### 🤖 Gemini AI Integration
-- **3rd-order effect generation** in real-time
-- **Strategic recommendations** based on simulation results
-- **Risk/opportunity identification** with context-aware analysis
-
-### 📊 Interactive Dashboard
-- **Real-time simulation visualization**
-- **Decision tree explorer** with drill-down analysis
-- **Trace viewer** to inspect individual simulation paths
-
-### 🛡️ Enterprise-Grade Reliability
-- **Heuristic fallback engine** when AI is unavailable
-- **Deterministic mode** for reproducible results
-- **Comprehensive logging** and error handling
-
----
-
-## 🛠 Tech Stack
-
-| Layer | Technology |
-|-------|------------|
-| **AI Engine** | Google Gemini 2.0 Flash/Pro |
-| **Backend** | Python, FastAPI, NumPy, Pydantic |
-| **Simulation** | Monte Carlo, MCTS, Kelly Criterion |
-| **Frontend** | React 18, Vite, Recharts, TailwindCSS |
-| **API** | REST with OpenAPI/Swagger docs |
-
----
-
-## 📁 Project Structure
-
-```
-SecondOrder/
-├── api.py                    # FastAPI server entry point
-├── monte_carlo.py            # Monte Carlo simulation engine
-├── mcts.py                   # Monte Carlo Tree Search
-├── simulation_engine.py      # Core business physics engine
-├── bet_sizing.py             # Kelly Criterion capital allocation
-├── business_state.py         # State vector definition
-├── first_order.py            # Direct effects calculator
-├── second_order.py           # Feedback loop modeler
-├── node_generation_gemini.py # AI decision node generator
-├── third_order_gemini.py     # AI emergent effects engine
-├── validators.py             # Input validation layer
-├── causal_graph_prototype.py # Cause-effect graph modeling
-│
-├── ui/                       # React frontend
-│   ├── src/
-│   │   ├── components/
-│   │   │   ├── SimulationDashboard.jsx
-│   │   │   ├── SimulationChart.jsx
-│   │   │   ├── TreeView.jsx
-│   │   │   ├── NodeDetails.jsx
-│   │   │   ├── StreamingPanel.jsx
-│   │   │   └── TraceViewerModal.jsx
-│   │   └── services/         # API client layer
-│   └── ...
-│
-├── start.sh                  # One-command launcher
-├── stop.sh                   # Graceful shutdown
-└── requirements.txt          # Python dependencies
-```
-
----
-
-## 🔌 API Reference
-
-### `POST /simulate`
-Run a Monte Carlo simulation with action modifiers.
-
-```json
-{
-  "initial_state": {
-    "cash": 500000,
-    "monthly_revenue": 50000,
-    "monthly_burn": 80000,
-    "customers": 100
-  },
-  "action": {
-    "monthly_burn": 100000
-  },
-  "months": 12,
-  "num_runs": 50
-}
-```
-
-### `POST /generate_nodes`
-Generate AI-powered decision options for a given state.
-
-```json
-{
-  "state": {
-    "cash": 500000,
-    "monthly_revenue": 50000,
-    "monthly_burn": 80000
-  }
-}
-```
-
----
-
-## 📈 Sample Output
-
-```json
-{
-  "survival_probability": 0.73,
-  "p10": 120000,
-  "p50": 340000,
-  "p90": 580000,
-  "gemini_recommendations": [
-    "Consider extending runway via bridge round before aggressive growth",
-    "Optimize CAC before scaling ad spend"
-  ],
-  "gemini_risks": [
-    "Cash runway below 6 months triggers talent flight risk",
-    "Competitor response likely within 60 days"
-  ]
-}
-```
-
----
-
-## 🤝 Contributing
-
-We welcome contributions! Please see our [Contributing Guide](CONTRIBUTING.md) for details.
-
----
-
-## 📄 License
-
-MIT License - see [LICENSE](LICENSE) for details.
-
----
-
-<p align="center">
-  <strong>Built for founders who think in systems, not spreadsheets.</strong><br>
-  <em>Made with ❤️ and a lot of Monte Carlo simulations</em>
-</p>
+MIT licensed.

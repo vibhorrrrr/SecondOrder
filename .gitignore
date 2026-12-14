@@ -52,3 +52,5 @@ htmlcov/
 .vercel
 node_modules/
 ui/probe.test.ts
+preview.log
+ui/dist/
